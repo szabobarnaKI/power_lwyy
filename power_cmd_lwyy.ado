@@ -1,7 +1,9 @@
-*! power_cmd_lwyy 0.7.0 25dec2026
+*! power_cmd_lwyy 0.8.0 25dec2026
 * Evaluator for -power lwyy-: sample size, power and detectable rate ratio for a
 * two-arm comparison of recurrent event rates with the Lin-Wei-Yang-Ying model
-* (Andersen-Gill estimating equation with robust standard errors).
+* (Andersen-Gill estimating equation with robust standard errors). With margin() the
+* test is one of noninferiority: the distance to detect is that from the true rate
+* ratio to the margin, and the variance is the one at the true rate ratio.
 program define power_cmd_lwyy, rclass
     version 15
     syntax , THeta(real)                                                 ///
@@ -9,7 +11,8 @@ program define power_cmd_lwyy, rclass
           RATE(string) FOLLowup(string)                                  ///
           SHape(real 1) ACCrual(real 0) LOSShazard(real 0)               ///
           PDROPout(real 0)                                               ///
-          RRatio(string) EVents(string) Method(string) DIRection(string) ///
+          RRatio(string) MARgin(string) EVents(string)                   ///
+          Method(string) DIRection(string)                               ///
           Alpha(real 0.05) Power(string) Beta(string) ONESIDed           ///
           n(string) n1(string) n2(string) NRATio(string) NFRACtional ]
 
@@ -57,12 +60,20 @@ program define power_cmd_lwyy, rclass
         di as err "{bf:method()} must be {bf:robust} or {bf:ingel}"
         exit 198
     }
+    if "`margin'" != "" & "`method'" == "ingel" {
+        di as err "{bf:margin()} is not allowed with {bf:method(ingel)}, whose formula holds only for the test of rate ratio = 1"
+        exit 198
+    }
+    if "`margin'" != "" & `"`direction'"' != "" {
+        di as err "{bf:direction()} is not allowed with {bf:margin()}, which gives the direction itself"
+        exit 198
+    }
     if `"`direction'"' == "" local direction lower
     if !inlist(`"`direction'"', "lower", "upper") {
         di as err "{bf:direction()} must be {bf:lower} or {bf:upper}"
         exit 198
     }
-    foreach o in cumhaz cumsq rate followup rratio power beta n n1 n2 nratio events {
+    foreach o in cumhaz cumsq rate followup rratio margin power beta n n1 n2 nratio events {
         if `"``o''"' == "" continue
         capture confirm number ``o''
         if _rc {
@@ -87,9 +98,27 @@ program define power_cmd_lwyy, rclass
             exit 198
         }
     }
-    if "`rratio'" != "" {
+    tempname b0
+    scalar `b0' = 0
+    if "`margin'" != "" {
+        if `margin' == 1 {
+            di as err "{bf:margin()} must differ from 1; leave it out for a test of rate ratio = 1"
+            exit 198
+        }
+        scalar `b0' = ln(`margin')
+        * the assumed truth must lie on the favourable side of the margin
+        if "`rratio'" != "" {
+            if (`margin' > 1 & `rratio' >= `margin') | (`margin' < 1 & `rratio' <= `margin') {
+                local side = cond(`margin' > 1, "below", "above")
+                di as err "{bf:rratio()} must be `side' {bf:margin()}: it is the true rate ratio that you assume, not the margin;"
+                di as err "give {bf:rratio(1)} if the treatments are assumed to be equally good"
+                exit 198
+            }
+        }
+    }
+    else if "`rratio'" != "" {
         if `rratio' == 1 {
-            di as err "{bf:rratio()} must differ from 1"
+            di as err "{bf:rratio()} must differ from 1, unless {bf:margin()} is given for a noninferiority trial"
             exit 198
         }
     }
@@ -107,6 +136,9 @@ program define power_cmd_lwyy, rclass
     else local solve power
     if "`solve'" == "n" & "`rratio'" == "" {
         di as err "{bf:rratio()} is required to compute the sample size and number of events"
+        if "`margin'" != "" {
+            di as err "it is the true rate ratio that you assume, not the margin: {bf:rratio(1)} if the treatments are equally good"
+        }
         exit 198
     }
     if "`solve'" == "power" & `haspow' {
@@ -186,15 +218,16 @@ program define power_cmd_lwyy, rclass
 
     * ---- solve ----
     if "`solve'" == "rr" {
-        * power need not rise without limit as the rate ratio moves away from 1,
-        * so step outwards to the first crossing, then bisect
+        * power need not rise without limit as the rate ratio moves away from 1, or from
+        * the margin, so step outwards to the first crossing, then bisect
         local s = cond("`direction'" == "lower", -1, 1)
+        if "`margin'" != "" local s = cond(`margin' > 1, -1, 1)
         scalar `lo' = 0
         scalar `hi' = 0
         local found 0
         forvalues i = 1/400 {
             scalar `hi' = `i'*0.02
-            _lwyy_ncp `nc' `s'*`hi' `method' `theta' `p' `M1' `M2' `N' `E'
+            _lwyy_ncp `nc' `b0'+`s'*`hi' `b0' `method' `theta' `p' `M1' `M2' `N' `E'
             if `nc' >= `za' + `zb' {
                 local found 1
                 continue, break
@@ -207,11 +240,11 @@ program define power_cmd_lwyy, rclass
         }
         forvalues i = 1/60 {
             scalar `mid' = (`lo' + `hi')/2
-            _lwyy_ncp `nc' `s'*`mid' `method' `theta' `p' `M1' `M2' `N' `E'
+            _lwyy_ncp `nc' `b0'+`s'*`mid' `b0' `method' `theta' `p' `M1' `M2' `N' `E'
             if `nc' >= `za' + `zb' scalar `hi' = `mid'
             else scalar `lo' = `mid'
         }
-        scalar `b' = `s'*(`lo' + `hi')/2
+        scalar `b' = `b0' + `s'*(`lo' + `hi')/2
     }
     else scalar `b' = ln(`rratio')
 
@@ -222,10 +255,10 @@ program define power_cmd_lwyy, rclass
     scalar `per' = `M1'*(`p'*exp(`b') + 1 - `p')
 
     if "`solve'" == "power" {
-        _lwyy_ncp `nc' `b' `method' `theta' `p' `M1' `M2' `N' `E'
+        _lwyy_ncp `nc' `b' `b0' `method' `theta' `p' `M1' `M2' `N' `E'
         scalar `pw' = normal(`nc' - `za')
     }
-    if "`solve'" == "n" scalar `E' = `V'*((`za' + `zb')/`b')^2*`per'
+    if "`solve'" == "n" scalar `E' = `V'*((`za' + `zb')/(`b' - `b0'))^2*`per'
     if `hasn' scalar `E' = `N'*`per'
     else {
         scalar `N1' = `E'/`per'/(1 + `r')
@@ -248,8 +281,8 @@ program define power_cmd_lwyy, rclass
 
     * power by the sandwich variance: at the number of events if that was given, else at the final arm sizes
     scalar `f' = `N2'/`N'
-    if `hasev' _lwyy_ncp `nc' `b' robust `theta' `p' `M1' `M2' . `E'
-    else _lwyy_ncp `nc' `b' robust `theta' `f' `M1' `M2' `N' .
+    if `hasev' _lwyy_ncp `nc' `b' `b0' robust `theta' `p' `M1' `M2' . `E'
+    else _lwyy_ncp `nc' `b' `b0' robust `theta' `f' `M1' `M2' `N' .
 
     return scalar rpower = normal(`nc' - `za')
     return scalar infl = `V'/`V0'
@@ -265,6 +298,7 @@ program define power_cmd_lwyy, rclass
         return scalar rate = `rate'
     }
     return scalar theta = `theta'
+    if "`margin'" != "" return scalar margin = `margin'
     if "`rratio'" != "" return scalar rratio = `rratio'
     else return scalar rratio = exp(`b')
     return scalar nratio = `N2'/`N1'
@@ -322,14 +356,14 @@ program define _lwyy_var
     }
 end
 
-* mean of the Wald statistic at log rate ratio b, for N subjects or, if E is not missing, E events
+* mean of the Wald statistic against b0 at log rate ratio b, for N subjects or, if E is not missing, E events
 program define _lwyy_ncp
     version 15
-    args out b method theta p M1 M2 N E
+    args out b b0 method theta p M1 M2 N E
     tempname V bb NN
     scalar `bb' = `b'
     _lwyy_var `V' `method' exp(`bb') `theta' `p' `M1' `M2'
     scalar `NN' = `N'
     if !missing(`E') scalar `NN' = `E'/(`M1'*(`p'*exp(`bb') + 1 - `p'))
-    scalar `out' = abs(`bb')*sqrt(`NN'/`V')
+    scalar `out' = abs(`bb' - `b0')*sqrt(`NN'/`V')
 end

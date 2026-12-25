@@ -8,6 +8,7 @@ third. Size is a number of subjects or a number of events.
 - Computes the inflation factor: how many more events are needed because subjects differ in their event rates.
 - The frailty variance (theta) and the mean cumulative baseline rate are given directly, or estimated from `stset`
   data: the pooled trial (`pooled`) or control subjects only (`control`).
+- Superiority and noninferiority trials (`margin()`).
 - Two formulas: the sandwich variance (`method(robust)`, the default) and that of Ingel and Jahn-Eimermacher
   (`method(ingel)`).
 - Unequal allocation, accrual, dropout, and a baseline rate that rises or falls over time.
@@ -47,6 +48,12 @@ power_lwyy, theta(0.5) cumhaz(2.5) rratio(0.8)
 power_lwyy, theta(0.5) cumhaz(2.5) rratio(0.8) events(1000)
 ```
 
+Noninferiority trial with margin 1.25, if the two treatments are equally good
+
+```stata
+power_lwyy, theta(0.5) cumhaz(2.5) rratio(1) margin(1.25)
+```
+
 Values estimated from the control arm of an earlier trial, or from the pooled trial
 
 ```stata
@@ -71,7 +78,8 @@ power lwyy, theta(0.5) cumhaz(2.5) rratio(0.8) n(200(100)1000) graph
 | `pooled`, `control` | the data hold both arms together, or control subjects only |
 | `adjust()`, `strata()` | covariates and strata of the planned analysis |
 | `frailty()` | estimate theta by `stcoxem` (default), `stcox` or `moments` |
-| `rratio()`, `lnrr()` | rate ratio, experimental to control, or its logarithm |
+| `rratio()`, `lnrr()` | assumed true rate ratio, experimental to control, or its logarithm |
+| `margin()` | noninferiority margin for the rate ratio |
 | `power()`, `beta()`, `alpha()`, `onesided` | power and significance level |
 | `n()`, `n1()`, `n2()`, `nratio()`, `events()` | size of the trial and allocation |
 | `method()` | `robust` (default) or `ingel` |

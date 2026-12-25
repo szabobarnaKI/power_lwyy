@@ -1,5 +1,5 @@
 {smcl}
-{* *! version 0.7.0  25dec2026}{...}
+{* *! version 0.8.0  25dec2026}{...}
 {vieweralsosee "[PSS-2] power" "help power"}{...}
 {vieweralsosee "[ST] stset" "help stset"}{...}
 {vieweralsosee "[ST] stcox" "help stcox"}{...}
@@ -37,10 +37,16 @@
 {p 8 16 2}
 {cmd:power_lwyy} {ifin}{cmd:,} {c -(}{opt n(#)}|{opt ev:ents(#)}{c )-} [{opt p:ower(#)} {it:options}]
 
+{pstd}Noninferiority: any of the above with {opt margin()}
+
+{p 8 16 2}
+{cmd:power_lwyy} {ifin}{cmd:,} {opt mar:gin(#)} {opt rr:atio(#)} [{opt n(#)}|{opt ev:ents(#)}] [{it:options}]
+
 {pstd}Tables and graphs over lists of values, through {helpb power}
 
 {p 8 16 2}
-{cmd:power lwyy,} {opth th:eta(numlist)} {opth cumh:az(numlist)} [{opth rr:atio(numlist)} {opth p:ower(numlist)}
+{cmd:power lwyy,} {opth th:eta(numlist)} {opth cumh:az(numlist)} [{opth rr:atio(numlist)} {opth mar:gin(numlist)}
+{opth p:ower(numlist)}
 {opth n(numlist)} {it:options} {it:{help power##tablespec:table_and_graph_options}}]
 
 {synoptset 26 tabbed}{...}
@@ -67,12 +73,13 @@
 {synopt:{opt fr:ailty(method)}}estimate theta by {cmd:stcoxem} (default), {cmd:stcox} or {cmd:moments}{p_end}
 
 {syntab:Test and design}
-{synopt:{opt rr:atio(#)}}rate ratio, experimental to control{p_end}
+{synopt:{opt rr:atio(#)}}assumed true rate ratio, experimental to control{p_end}
 {synopt:{opt lnrr(#)}}log rate ratio, instead of {opt rratio()}; only with {cmd:power_lwyy}{p_end}
-{synopt:{opt a:lpha(#)}}significance level; default 0.05{p_end}
+{synopt:{opt mar:gin(#)}}noninferiority margin for the rate ratio; default is a test of rate ratio = 1{p_end}
+{synopt:{opt a:lpha(#)}}two-sided significance level; default 0.05{p_end}
 {synopt:{opt p:ower(#)}}power; default 0.8; {cmd:power lwyy} requires it to compute the rate ratio{p_end}
 {synopt:{opt b:eta(#)}}probability of type II error, instead of {opt power()}{p_end}
-{synopt:{opt onesid:ed}}one-sided test{p_end}
+{synopt:{opt onesid:ed}}one-sided test at level {opt alpha()}{p_end}
 {synopt:{opt ev:ents(#)}}total number of events; only with {cmd:power_lwyy}{p_end}
 {synopt:{opt n(#)}, {opt n1(#)}, {opt n2(#)}}total, control and experimental sample size{p_end}
 {synopt:{opt nrat:io(#)}}ratio N2/N1; default 1{p_end}
@@ -161,6 +168,21 @@ refuse delayed entry and gaps. {cmd:moments} compares each subject's number of e
 the length of follow-up. It needs no other command and no distribution for the frailty.
 
 {phang}
+{opt rratio(#)} is the true rate ratio that you assume. In a noninferiority trial it is usually 1, never the margin.
+
+{phang}
+{opt margin(#)} plans a noninferiority trial. If events are harmful, the margin is above 1, and noninferiority is shown
+if the upper confidence limit of the rate ratio is below it. If events are beneficial, the margin is below 1, and the
+lower confidence limit must be above it. {opt rratio()} must lie on the favourable side of the margin and may be 1. The
+test is one-sided at {opt alpha()}/2, so the default corresponds to a 95% confidence interval and a one-sided level
+of 0.025. With {opt onesided} the level is {opt alpha()} itself. {opt margin()} is not allowed with
+{cmd:method(ingel)}, whose formula was derived for the test of rate ratio = 1, or with {opt direction()}.
+
+{pmore}
+Without {opt rratio()}, but with {opt n()} or {opt events()}, the command computes the true rate ratio nearest to the
+margin at which the trial has the requested power.
+
+{phang}
 {opt nratio(#)} is not allowed with two of {opt n()}, {opt n1()} and {opt n2()}, which already give the allocation.
 
 {phang}
@@ -205,6 +227,11 @@ the subject's event rate. Death counts as censoring.
 {phang2}
 {ul:Analysis.} The trial is analysed with the LWYY model and standard errors clustered on the subject, with the same
 covariates and strata as in the calculation.
+
+{phang2}
+{ul:Noninferiority.} With {opt margin()}, the true rate ratio is that in {opt rratio()}. A margin close to 1 or a true
+rate ratio slightly nearer to the margin than assumed changes the size of the trial greatly, so compare several
+values. The margin itself needs a clinical justification; the command cannot judge it.
 
 {phang2}
 {ul:Large samples.} The formulas are large-sample approximations. Check a small trial by simulation.
@@ -314,6 +341,13 @@ varies much between subjects. With a rising event rate, theta 1 and follow-up of
 0.80. With {cmd:method(ingel)} the output therefore also shows the power by the sandwich variance.
 
 {pstd}
+{ul:Noninferiority.} The distance to detect is that between the margin and the true rate ratio, on the log scale, while
+the variance is that at the true rate ratio (Tang and Fitzpatrick 2019). Giving the margin as {opt rratio()} instead
+uses the wrong variance, and does not allow a true rate ratio other than 1. The formula gives the four noninferiority
+sample sizes published by Tang and Fitzpatrick. In simulations with margins of 0.8 to 1.3 and a planned power of
+0.80, the simulated power was 0.80 to 0.81.
+
+{pstd}
 {ul:Unequal allocation.} Both methods allow it. Ingel and Jahn-Eimermacher (2014) derived their formula for equal
 arms, so
 {cmd:method(ingel)} uses that of Zhang and Hattori (2026, eq. 10 and 11): the 4 in the original becomes
@@ -362,6 +396,10 @@ censoring.
 {phang2}{cmd:. power_lwyy, theta(0.5) cumhaz(2.5) rratio(0.8) events(1000)}{p_end}
 {phang2}{cmd:. power_lwyy, theta(0.5) cumhaz(2.5) events(1000) beta(0.1)}{p_end}
 
+{pstd}Noninferiority with margin 1.25 if the treatments are equally good: size, and power with 500 subjects{p_end}
+{phang2}{cmd:. power_lwyy, theta(0.5) cumhaz(2.5) rratio(1) margin(1.25)}{p_end}
+{phang2}{cmd:. power_lwyy, theta(0.5) cumhaz(2.5) rratio(1) margin(1.25) n(500)}{p_end}
+
 {pstd}Values estimated from the control arm of an earlier trial{p_end}
 {phang2}{cmd:. stset time, id(id) failure(event) exit(time .)}{p_end}
 {phang2}{cmd:. power_lwyy if arm == 0, control rratio(0.8) power(0.9)}{p_end}
@@ -382,6 +420,7 @@ censoring.
 {pstd}Table and graph{p_end}
 {phang2}{cmd:. power lwyy, theta(0(0.25)1) cumhaz(2.5) rratio(0.7 0.8)}{p_end}
 {phang2}{cmd:. power lwyy, theta(0.5) cumhaz(2.5) rratio(0.8) n(200(100)1000) graph}{p_end}
+{phang2}{cmd:. power lwyy, theta(0.5) cumhaz(2.5) rratio(0.95 1) margin(1.2 1.25 1.3)}{p_end}
 
 
 {marker results}{...}
@@ -405,6 +444,7 @@ censoring.
 {synopt:{cmd:r(rpower)}}power by the sandwich variance{p_end}
 {synopt:{cmd:r(alpha)}, {cmd:r(onesided)}}significance level; 1 for a one-sided test{p_end}
 {synopt:{cmd:r(rratio)}}rate ratio{p_end}
+{synopt:{cmd:r(margin)}}noninferiority margin, if given{p_end}
 {synopt:{cmd:r(theta)}}frailty variance{p_end}
 {synopt:{cmd:r(cumhaz)}, {cmd:r(cumsq)}}mean and mean square of the cumulative baseline rate{p_end}
 {synopt:{cmd:r(data_N)}}subjects in the data, if used{p_end}
@@ -432,6 +472,10 @@ number of subjects is V*(z/b)^2, where
 
 {p 8 8 2}
 V = (1/(p*exp(b)) + 1/(1-p))/m + theta*(1/p + 1/(1-p))*m2/m^2
+
+{pstd}
+With {opt margin()}, b in (z/b)^2 is replaced by b - ln(margin). V does not change: it is the variance at the true rate
+ratio.
 
 {pstd}
 The number of events is the number of subjects times m*(p*exp(b) + 1 - p), and the inflation factor is V divided by its

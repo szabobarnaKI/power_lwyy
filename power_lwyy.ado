@@ -1,10 +1,10 @@
-*! power_lwyy 0.7.0 25dec2026
+*! power_lwyy 0.8.0 25dec2026
 * Inflation factor, number of events and power analysis for the Lin-Wei-Yang-Ying
 * model. The frailty variance and the mean cumulative baseline rate are passed
 * directly or estimated from the stset recurrent event data in memory.
 program define power_lwyy, rclass
     version 15
-    syntax [if] [in] [, RRatio(string) LNRR(string)                      ///
+    syntax [if] [in] [, RRatio(string) LNRR(string) MARgin(string)       ///
         THeta(string) THETASE(string) CUMHaz(string) CUMSQ(string)       ///
         POOLed CONTrol ADJust(varlist numeric fv) STRata(varlist)        ///
         FRailty(string)                                                  ///
@@ -49,6 +49,7 @@ program define power_lwyy, rclass
     }
     if "`pooled'" != "" & `dcum' & "`rratio'" == "" {
         di as err "{bf:pooled} requires {bf:rratio()} or {bf:lnrr()} unless {bf:cumhaz()} is given"
+        if "`margin'" != "" di as err "it is the true rate ratio that you assume, not the margin"
         exit 198
     }
     if "`cumsq'" != "" & "`cumhaz'" == "" {
@@ -56,6 +57,10 @@ program define power_lwyy, rclass
         exit 198
     }
     local solverr = "`rratio'" == "" & "`n'`n1'`n2'`events'" != ""
+    if "`direction'" != "" & "`margin'" != "" {
+        di as err "{bf:direction()} is not allowed with {bf:margin()}, which gives the direction itself"
+        exit 198
+    }
     if "`direction'" != "" & !`solverr' {
         di as err "{bf:direction()} applies only when the rate ratio is computed; the direction of the effect is given by {bf:rratio()}"
         exit 198
@@ -104,6 +109,15 @@ program define power_lwyy, rclass
             di as err "option {bf:thetase()} must be a positive number"
             exit 198
         }
+    }
+
+    if "`margin'" != "" & (`dtheta' | `dcum') & !`solverr' {
+        * check the test and the size of the trial before the data are used, which can take long
+        local opts theta(1) cumhaz(1) alpha(`alpha') `onesided' `nfractional'
+        foreach o in rratio margin events n n1 n2 nratio power beta method {
+            if `"``o''"' != "" local opts `"`opts' `o'(``o'')"'
+        }
+        quietly power_cmd_lwyy, `opts'
     }
 
     tempname th M1 M2 nsub nev mx g S seth
@@ -289,7 +303,7 @@ program define power_lwyy, rclass
 
     if `solverr' & "`power'`beta'" == "" local power 0.8
     local opts theta(`theta') alpha(`alpha') `onesided' `nfractional'
-    foreach o in rratio cumhaz cumsq rate followup shape accrual losshazard pdropout ///
+    foreach o in rratio margin cumhaz cumsq rate followup shape accrual losshazard pdropout ///
         events n n1 n2 nratio power beta method direction {
         if `"``o''"' != "" local opts `"`opts' `o'(``o'')"'
     }
@@ -360,14 +374,28 @@ program define power_lwyy, rclass
     * ---- display ----
     local solve `return(solve)'
     local side = cond("`onesided'" == "", "two-sided", "one-sided")
+    local isni = "`margin'" != ""
     local what = cond("`solve'" == "n", "sample size and number of events", ///
-        cond("`solve'" == "power", "power", "detectable rate ratio"))
+        cond("`solve'" == "power", "power", cond(`isni', "true rate ratio needed", "detectable rate ratio")))
     local mname = cond("`return(method)'" == "ingel", "Ingel & Jahn-Eimermacher", "sandwich variance")
     if "`return(method)'" == "ingel" & reldif(return(nratio), 1) > .02 {
         local mname "`mname', unequal arms as in Zhang & Hattori"
     }
     di _n as txt "LWYY model: estimated `what'"
-    di as txt "Test of rate ratio = 1, `side'"
+    if `isni' {
+        * alpha/2 unless onesided; the confidence interval that a trial of this size is judged by
+        local lev1 = strofreal(return(alpha)/cond("`onesided'" == "", 2, 1), "%6.0g")
+        local lev2 = strofreal(100*(1 - return(alpha)*cond("`onesided'" == "", 1, 2)), "%6.0g")
+        local rel = cond(return(margin) > 1, "<", ">")
+        local lim = cond(return(margin) > 1, "upper", "lower")
+        local pos = cond(return(margin) > 1, "below", "above")
+        local mtxt = strofreal(return(margin), "%9.0g")
+        di as txt "Test of noninferiority: rate ratio `rel' `mtxt', one-sided at level `lev1'"
+        if `lev2' > 0 {
+            di as txt "Shown if the `lim' limit of the `lev2'% confidence interval is `pos' `mtxt'"
+        }
+    }
+    else di as txt "Test of rate ratio = 1, `side'"
     di as txt "Method: `mname'" _n
     if `dtheta' | `dcum' {
         di as txt "Data in memory" _col(44) "= " as res %9.0fc `nsub' as txt " subjects, " as res %1.0fc `nev' as txt " events"
@@ -390,7 +418,9 @@ program define power_lwyy, rclass
     if "`adjust'" != "" di as txt "  adjusted for `adjust'"
     if "`strata'" != "" di as txt "  stratified by `strata'"
     _lwyy_line "Significance level (alpha)" "%9.4f" `return(alpha)'
-    _lwyy_line "Rate ratio (experimental/control)" "%9.4f" `return(rratio)' `=cond("`solve'" == "rr", "result", "")'
+    if `isni' _lwyy_line "Noninferiority margin" "%9.4f" `return(margin)'
+    local rlab = cond(`isni', "True rate ratio", "Rate ratio")
+    _lwyy_line "`rlab' (experimental/control)" "%9.4f" `return(rratio)' `=cond("`solve'" == "rr", "result", "")'
     _lwyy_line "Power" "%9.4f" `return(power)' `=cond("`solve'" == "power", "result", "")'
     di
     _lwyy_line "Inflation factor" "%9.4f" `return(infl)'
@@ -414,6 +444,20 @@ program define power_lwyy, rclass
         di as err _n "{p 0 9 2}Warning: the frailty model did not converge, so theta and this design may be wrong. "  ///
             "Try {bf:frailty(moments)} or give {bf:theta()}.{p_end}"
     }
+    if `isni' & "`onesided'" == "" & return(alpha) <= .025 {
+        _lwyy_note {bf:alpha()} is two-sided, so noninferiority is tested at a one-sided level of `lev1'. If `=strofreal(return(alpha), "%6.0g")' is meant to be the one-sided level, add {bf:onesided}.
+    }
+    if `isni' & "`solve'" == "rr" {
+        _lwyy_note this is the true rate ratio at which the trial has the power shown. To compute the power if the treatments are equally good, give {bf:rratio(1)}.
+    }
+    if `isni' & "`solve'" != "rr" {
+        if (return(margin) > 1 & return(rratio) < 1) | (return(margin) < 1 & return(rratio) > 1) {
+            _lwyy_note the result assumes that the experimental treatment is truly better than control. If the treatments are equally good, the power is lower: compare with {bf:rratio(1)}.
+        }
+    }
+    if !`isni' & "`solve'" != "rr" & return(rratio) > 1 {
+        _lwyy_note {bf:rratio()} is the true rate ratio that you assume. If it is a noninferiority margin, give it as {bf:margin()} instead, and the assumed true rate ratio in {bf:rratio()}.
+    }
     if `eq' & return(theta) > 0 {
         _lwyy_note {bf:cumhaz()} alone assumes that all subjects are followed equally long, without dropout. If follow-up will vary, the power will be lower than shown: give {bf:cumsq()}, or give {bf:rate()} and {bf:followup()} instead.
     }
@@ -431,7 +475,8 @@ program define power_lwyy, rclass
         _lwyy_note the baseline rate from the data applies only if follow-up in the planned trial is like that in the data (mean `=strofreal(return(data_fu), "%9.4g")' per subject, in the time unit of {bf:stset}).`design'
     }
     if `dcum' & "`pooled'" != "" {
-        _lwyy_note {bf:pooled} assumes that the rate ratio and the allocation of the planned trial also hold in the data.
+        local which = cond(`isni', "true rate ratio, not the margin,", "rate ratio")
+        _lwyy_note {bf:pooled} assumes that the `which' and the allocation of the planned trial also hold in the data.
     }
     if "`adjust'`strata'" != "" {
         local same = cond("`adjust'" == "", "strata", cond("`strata'" == "", "covariates", "covariates and strata"))

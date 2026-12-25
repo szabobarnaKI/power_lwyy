@@ -103,4 +103,4 @@ This command was developed using substantial work from Claude AI (Anthropic), wi
 
 ## Author
 
-Barna Szabó-Söderberg, Karolinska Institutet, barna.szabo@ki.se
+Barna Szabó-Söderberg, Karolinska Institutet

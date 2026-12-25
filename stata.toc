@@ -1,0 +1,4 @@
+v 3
+d power_lwyy: power analysis for recurrent events with the LWYY model
+d Program by Barna Szabó-Söderberg
+p power_lwyy Inflation factor, number of events and power analysis for the Lin-Wei-Yang-Ying model

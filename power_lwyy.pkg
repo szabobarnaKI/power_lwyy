@@ -1,0 +1,20 @@
+v 3
+d power_lwyy. Inflation factor, number of events and power analysis for the Lin-Wei-Yang-Ying model
+d
+d {cmd:power_lwyy} plans two-arm trials with recurrent events that are analysed
+d with the Lin-Wei-Yang-Ying (LWYY) model. It computes the sample size and number
+d of events, the power, or the detectable rate ratio. The frailty variance and the
+d mean cumulative baseline rate are given, or estimated from stset data.
+d {cmd:power lwyy} does the same inside Stata's {cmd:power}, with tables and graphs.
+d
+d Estimating the frailty variance from data uses the command {cmd:stcoxem} by default,
+d which is installed separately; {cmd:frailty(moments)} works without it.
+d
+d Program by Barna Szabó-Söderberg, Karolinska Institutet (barna.szabo@ki.se)
+d Developed using substantial work from Claude AI (Anthropic), with human supervision.
+d Requires: Stata 15 or later (tested on Stata 19)
+d Distribution-Date: 20261225
+f power_lwyy.ado
+f power_cmd_lwyy.ado
+f power_cmd_lwyy_init.ado
+f power_lwyy.sthlp

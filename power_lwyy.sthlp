@@ -1,5 +1,5 @@
 {smcl}
-{* *! version 0.8.0  25dec2026}{...}
+{* *! version 0.8.1  29dec2026}{...}
 {vieweralsosee "[PSS-2] power" "help power"}{...}
 {vieweralsosee "[ST] stset" "help stset"}{...}
 {vieweralsosee "[ST] stcox" "help stcox"}{...}

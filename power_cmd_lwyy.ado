@@ -1,4 +1,4 @@
-*! power_cmd_lwyy 0.8.0 25dec2026
+*! power_cmd_lwyy 0.8.1 29dec2026
 * Evaluator for -power lwyy-: sample size, power and detectable rate ratio for a
 * two-arm comparison of recurrent event rates with the Lin-Wei-Yang-Ying model
 * (Andersen-Gill estimating equation with robust standard errors). With margin() the

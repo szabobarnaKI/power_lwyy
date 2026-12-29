@@ -1,4 +1,4 @@
-*! power_cmd_lwyy_init 0.8.0 25dec2026
+*! power_cmd_lwyy_init 0.8.1 29dec2026
 * Tells -power- which options of -power lwyy- take number lists and which columns it has.
 program define power_cmd_lwyy_init, sclass
     version 15
@@ -62,13 +62,13 @@ program define power_cmd_lwyy_init, sclass
     sreturn local pss_alltabcolnames "alpha power N N1 N2 `mcol'rratio theta cumhaz infl events rpower"
     sreturn local pss_target "rratio"
     sreturn local pss_targetlabel "rate ratio"
-    * cumhaz() alone does not say how follow-up varies: state the assumption in the heading
-    local eq = cond(`"`cumhaz'"' != "" & `"`cumsq'"' == "", ", equal follow-up assumed", "")
+    * cumhaz() alone does not say how follow-up varies: state the assumption in the heading (no commas: graph fails)
+    local eq = cond(`"`cumhaz'"' != "" & `"`cumsq'"' == "", " assuming equal follow-up", "")
     sreturn local pss_title "for the LWYY model`eq'"
     * what is tested: without this a margin given as rratio() would go unnoticed
     if `"`margin'"' != "" {
         local lev = cond("`onesided'" == "", "alpha/2", "alpha")
-        sreturn local pss_subtitle "Noninferiority test against the margin, one-sided at level `lev'"
+        sreturn local pss_subtitle "One-sided noninferiority test against the margin at level `lev'"
     }
     else {
         local side = cond("`onesided'" == "", "Two-sided", "One-sided")

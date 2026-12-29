@@ -1,4 +1,4 @@
-*! power_lwyy 0.8.1 29dec2026
+*! power_lwyy 0.8.2 29dec2026
 * Inflation factor, number of events and power analysis for the Lin-Wei-Yang-Ying
 * model. The frailty variance and the mean cumulative baseline rate are passed
 * directly or estimated from the stset recurrent event data in memory.

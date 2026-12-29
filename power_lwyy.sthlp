@@ -1,5 +1,5 @@
 {smcl}
-{* *! version 0.8.1  29dec2026}{...}
+{* *! version 0.8.2  29dec2026}{...}
 {vieweralsosee "[PSS-2] power" "help power"}{...}
 {vieweralsosee "[ST] stset" "help stset"}{...}
 {vieweralsosee "[ST] stcox" "help stcox"}{...}
@@ -421,6 +421,10 @@ censoring.
 {phang2}{cmd:. power lwyy, theta(0(0.25)1) cumhaz(2.5) rratio(0.7 0.8)}{p_end}
 {phang2}{cmd:. power lwyy, theta(0.5) cumhaz(2.5) rratio(0.8) n(200(100)1000) graph}{p_end}
 {phang2}{cmd:. power lwyy, theta(0.5) cumhaz(2.5) rratio(0.95 1) margin(1.2 1.25 1.3)}{p_end}
+
+{pstd}The line of parameters under a graph is rounded to two digits by Stata's {cmd:power}, so 2.25 is shown as 2.3; the
+calculation uses the exact values. To show them, replace the line{p_end}
+{phang2}{cmd:. power lwyy, theta(0.5) cumhaz(2.25) rratio(0.8) n(200(100)1000) graph(note("theta = 0.5, cumhaz = 2.25"))}{p_end}
 
 
 {marker results}{...}

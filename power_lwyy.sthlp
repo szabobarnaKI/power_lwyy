@@ -1,5 +1,5 @@
 {smcl}
-{* *! version 0.8.2  29dec2026}{...}
+{* *! version 0.8.3  29dec2026}{...}
 {vieweralsosee "[PSS-2] power" "help power"}{...}
 {vieweralsosee "[ST] stset" "help stset"}{...}
 {vieweralsosee "[ST] stcox" "help stcox"}{...}
@@ -425,6 +425,10 @@ censoring.
 {pstd}The line of parameters under a graph is rounded to two digits by Stata's {cmd:power}, so 2.25 is shown as 2.3; the
 calculation uses the exact values. To show them, replace the line{p_end}
 {phang2}{cmd:. power lwyy, theta(0.5) cumhaz(2.25) rratio(0.8) n(200(100)1000) graph(note("theta = 0.5, cumhaz = 2.25"))}{p_end}
+
+{pstd}A single {opt margin()} is stated exactly in the heading of the graph and of the table. When a graph is drawn, it
+is
+therefore left out of that line, and also of the table if {opt table} is specified with {opt graph}.{p_end}
 
 
 {marker results}{...}
